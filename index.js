@@ -24,6 +24,7 @@
   const moment = require("moment-timezone");
   const Queque = require("./lib/queque.js");
   const messageQueue = new Queque();
+  const cron = require("node-cron");
   const Database = require("./lib/database.js");
   const append = require("./lib/append");
   const serialize = require("./lib/serialize.js");
@@ -73,11 +74,13 @@
   );
   await scraper.watch();
 
+  /*
   setInterval(async () => {
     await db.save();
     await pg.load();
     await scraper.load();
   }, 2000);
+  */
 
   const store = makeInMemoryStore({
     logger: pino().child({
@@ -296,5 +299,19 @@
 
     return sock;
   }
+  // Cron job for resetting limits
+  cron.schedule("0 0 * * *", () => {
+      console.log("Resetting daily limits...");
+      let users = db.list().user;
+      for (let id in users) {
+          users[id].limit = 100; // or whatever the default limit is
+      }
+      db.save(); // Save the database after resetting
+      console.log("Daily limits have been reset.");
+  }, {
+      scheduled: true,
+      timezone: config.tz || "Asia/Jakarta"
+  });
+
   system();
 })();
